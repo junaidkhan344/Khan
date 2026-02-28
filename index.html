@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>District MIS - Final Build</title>
+    <style>
+        :root { --blue: #002c54; --light: #005bb5; --bg: #f0f2f5; --danger: #d63031; --success: #27ae60; --warning: #f1c40f; }
+        body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); overflow-x: hidden; }
+
+        /* --- LOGIN --- */
+        #loginPage { position: fixed; inset: 0; background: var(--blue); display: flex; justify-content: center; align-items: center; z-index: 10000; }
+        .login-box { background: white; padding: 35px; width: 340px; border-radius: 12px; box-shadow: 0 20px 40px rgba(0,0,0,0.4); text-align: center; }
+        input, select, textarea { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+        .btn-main { width: 100%; padding: 12px; background: var(--blue); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .link-text { color: var(--light); text-decoration: underline; cursor: pointer; font-size: 13px; margin-top: 10px; display: inline-block; }
+
+        /* --- SIDEBAR --- */
+        .sidebar { position: fixed; left: -280px; top: 0; width: 280px; height: 100vh; background: #001529; color: white; transition: 0.3s; z-index: 2000; display: flex; flex-direction: column; }
+        .sidebar.show { left: 0; }
+        .sidebar h2 { padding: 30px 20px; margin: 0; background: rgba(255,255,255,0.05); text-align: center; font-size: 1.2rem; }
+        .sidebar a { padding: 18px 25px; color: #a6adb4; text-decoration: none; border-bottom: 1px solid rgba(255,255,255,0.05); cursor: pointer; display: block; }
+        .sidebar a:hover { background: var(--light); color: white; }
+
+        /* --- MAIN --- */
+        .main { width: 100%; min-height: 100vh; }
+        header { background: white; padding: 15px 25px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .menu-btn { font-size: 1.8rem; cursor: pointer; color: var(--blue); }
+        .content { padding: 25px; max-width: 1100px; margin: 0 auto; }
+        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); margin-bottom: 25px; border: 1px solid #edf2f7; }
+        .hidden { display: none !important; }
+
+        /* --- UI ELEMENTS --- */
+        .badge { padding: 4px 10px; border-radius: 5px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+        .badge-master { background: #f1c40f; color: #000; }
+        .badge-deo { background: #3498db; color: #fff; }
+        .badge-principal { background: #9b59b6; color: #fff; }
+        .badge-employee { background: #95a5a6; color: #fff; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th { text-align: left; padding: 12px; background: #f8f9fa; font-size: 13px; color: #666; }
+        td { padding: 12px; border-bottom: 1px solid #eee; font-size: 14px; }
+        #geoStatus { margin-top: 10px; font-weight: bold; color: var(--light); text-align: center; }
+        .pending-card { background: #fff3cd; border: 1px solid #ffeeba; }
+        .remark-btn { background: var(--light); color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px;}
+        .action-btn { padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; border: none; margin-right: 5px;}
+        
+        /* --- GRAPH --- */
+        .graph-container { height: 200px; display: flex; align-items: flex-end; gap: 10px; padding: 20px 0; border-bottom: 1px solid #eee; }
+        .graph-bar { flex: 1; background: var(--light); border-radius: 4px 4px 0 0; position: relative; transition: height 0.5s; min-height: 5px;}
+        .graph-label { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); font-size: 10px; color: #666; }
+    </style>
+</head>
+<body>
+
+<div id="loginPage">
+    <div class="login-box">
+        <h2 style="color: var(--blue);">District MIS</h2>
+        <div id="loginForm">
+            <input type="text" id="username" placeholder="Username">
+            <input type="password" id="password" placeholder="Password">
+            <select id="loginRole">
+                <option value="master">Master Admin</option>
+                <option value="deo">DEO</option>
+                <option value="principal">Principal</option>
+                <option value="employee">Employee</option>
+            </select>
+            <button class="btn-main" onclick="handleLogin()">Sign In</button>
+            <span class="link-text" onclick="showReset()">Forgot Password?</span>
+        </div>
+        
+        <div id="resetForm" class="hidden">
+            <h3>Reset Password</h3>
+            <input type="text" id="resetUsername" placeholder="Enter Username">
+            <button class="btn-main" onclick="sendResetCode()">Send Reset Code</button>
+            <span class="link-text" onclick="showLogin()">Back to Login</span>
+        </div>
+    </div>
+</div>
+
+<div id="dashboardWrapper" style="display:none;">
+    <nav class="sidebar" id="sidebar">
+        <h2>MIS SYSTEM</h2>
+        <a onclick="showSection('dash')">📊 Overview</a>
+        <a id="menuUsers" onclick="showSection('users')">👥 Staff Management</a>
+        <a id="menuConfig" onclick="showSection('config')">⚙️ Set Premises</a>
+        <a onclick="showSection('attendance')">📍 Attendance</a>
+        <a onclick="showSection('leaves')">📅 Leaves</a>
+        <a onclick="showSection('profile')">👤 Profile Settings</a>
+        <a onclick="confirmLogout()" style="margin-top:auto; color:#ff7675; border-top:1px solid rgba(255,255,255,0.1)">🚪 Sign Out</a>
+    </nav>
+    
+    <div class="main">
+        <header>
+            <span class="menu-btn" onclick="toggleSidebar()">☰</span>
+            <h3 id="hTitle" style="margin:0;">Dashboard</h3>
+            <div><span id="navName" style="font-weight:bold; margin-right:8px;"></span> <span id="navBadge" class="badge"></span></div>
+        </header>
+
+        <div class="content">
+            <div id="sectionDash" class="section">
+                <div class="card" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:20px; text-align:center;">
+                    <div style="background:#e3f2fd; padding:20px; border-radius:8px;"><h2 id="c1">0</h2><small>Total Users</small></div>
+                    <div id="pendingLeaveCard" class="pending-card" style="padding:20px; border-radius:8px; display:none;"><h2 id="c2" style="color:var(--danger)">0</h2><small>Pending Leaves</small></div>
+                </div>
+                <div class="card">
+                    <h3>My Weekly Attendance</h3>
+                    <div class="graph-container" id="attendanceGraph"></div>
+                </div>
+            </div>
+
+            <div id="sectionUsers" class="section hidden">
+                <div class="card">
+                    <h3>Add/Edit Subordinate</h3>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                        <input type="hidden" id="editUserId">
+                        <input type="text" id="regName" placeholder="Full Name">
+                        <input type="email" id="regEmail" placeholder="Email Address (Required)">
+                        <input type="text" id="regPhone" placeholder="Contact Number">
+                        <input type="text" id="regSchool" placeholder="School Name">
+                        <select id="regRole"></select>
+                    </div>
+                    <button class="btn-main" style="margin-top:10px" onclick="saveUser()">Save Subordinate</button>
+                </div>
+                <div class="card">
+                    <h3>Subordinate Registry</h3>
+                    <table id="staffTable">
+                        <thead><tr><th>Name</th><th>Role</th><th>School</th><th>Credentials (U/P)</th><th>Actions</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="sectionAttendance" class="section hidden">
+                <div class="card" style="text-align: center;">
+                    <h3>📍 GPS Attendance</h3>
+                    <p id="attendanceStatus">Status: Not Checked In</p>
+                    <div style="display: flex; gap: 10px; justify-content: center;">
+                        <button id="btnCheckIn" class="btn-main btn-success" onclick="processAttendance('Check-In')">Check In</button>
+                        <button id="btnCheckOut" class="btn-main btn-danger" onclick="processAttendance('Check-Out')">Check Out</button>
+                    </div>
+                    <div id="geoStatus">Ready to scan...</div>
+                </div>
+                <div id="attendanceLogs"></div>
+                
+                <div class="card" id="adminAttendanceCard" style="display:none;">
+                    <h3>Instant Subordinate Attendance</h3>
+                    <table id="adminAttendanceTable">
+                        <thead><tr><th>Name</th><th>Date</th><th>In</th><th>Out</th><th>Remark</th><th>Action</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="sectionLeaves" class="section hidden">
+                <div class="card">
+                    <h3>Apply for Leave</h3>
+                    <select id="leaveType">
+                        <option value="Casual">Casual Leave</option>
+                        <option value="Medical">Medical Leave</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <input type="date" id="leaveDate">
+                    <textarea id="leaveReason" placeholder="Reason for leave" rows="2"></textarea>
+                    <button class="btn-main" onclick="submitLeave()">Submit Request</button>
+                </div>
+                <div id="leaveLogs"></div>
+            </div>
+
+            <div id="sectionProfile" class="section hidden">
+                <div class="card">
+                    <h3>Update Credentials</h3>
+                    <input type="text" id="newUsername" placeholder="New Username">
+                    <input type="password" id="newPassword" placeholder="New Password">
+                    <input type="email" id="newEmail" placeholder="Email Address">
+                    <button class="btn-main" onclick="updateProfile()">Save Changes</button>
+                </div>
+            </div>
+
+            <div id="sectionConfig" class="section hidden">
+                <div class="card">
+                    <h3>Set Staff Premises (Geofence)</h3>
+                    <select id="targetUser" onchange="loadPremises()">
+                        <option value="">-- Select Subordinate --</option>
+                    </select>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px; margin-top:10px;">
+                        <input type="number" id="latInput" placeholder="Latitude" step="any">
+                        <input type="number" id="lonInput" placeholder="Longitude" step="any">
+                        <input type="number" id="radInput" placeholder="Radius (meters)">
+                    </div>
+                    <button class="btn-main" style="margin-top:10px" onclick="savePremises()">Save Coordinates</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const RANK = { 'master': 3, 'deo': 2, 'principal': 1, 'employee': 0 };
+
+// Database Initialization
+let db = {
+    users: JSON.parse(localStorage.getItem('mis_u')) || [{user:'admin', pass:'master123', role:'master', name:'Root Admin', school:'N/A', email:'admin@district.gov'}],
+    attendance: JSON.parse(localStorage.getItem('mis_a')) || [],
+    premises: JSON.parse(localStorage.getItem('mis_p')) || {},
+    leaves: JSON.parse(localStorage.getItem('mis_l')) || []
+};
+
+const saveDB = () => {
+    localStorage.setItem('mis_u', JSON.stringify(db.users));
+    localStorage.setItem('mis_a', JSON.stringify(db.attendance));
+    localStorage.setItem('mis_p', JSON.stringify(db.premises));
+    localStorage.setItem('mis_l', JSON.stringify(db.leaves));
+};
+
+// Login/Reset UI Switch
+function showReset() {
+    document.getElementById('loginForm').classList.add('hidden');
+    document.getElementById('resetForm').classList.remove('hidden');
+}
+function showLogin() {
+    document.getElementById('loginForm').classList.remove('hidden');
+    document.getElementById('resetForm').classList.add('hidden');
+}
+
+// Simulated Password Reset
+function sendResetCode() {
+    const u = document.getElementById("resetUsername").value.trim().toLowerCase();
+    const user = db.users.find(x => x.user === u);
+    if(user) {
+        const code = Math.floor(1000 + Math.random() * 9000);
+        alert(`Simulating email to ${user.email}...\nYour password reset code is: ${code}`);
+        const newPass = prompt("Enter the code to verify, then enter your NEW password:");
+        if(newPass && newPass.length > 3) {
+            user.pass = newPass;
+            saveDB();
+            alert("Password updated! Please sign in.");
+            showLogin();
+        } else {
+            alert("Invalid code or password too short.");
+        }
+    } else {
+        alert("Username not found.");
+    }
+}
+
+// Authentication
+function handleLogin() {
+    const u = document.getElementById("username").value.trim().toLowerCase();
+    const p = document.getElementById("password").value.trim();
+    const r = document.getElementById("loginRole").value;
+    const user = db.users.find(x => x.user === u && x.pass === p && x.role === r);
+    if(user) { 
+        sessionStorage.setItem("mis_sess", JSON.stringify(user)); 
+        startApp(); 
+    } else alert("Access Denied: Invalid Credentials");
+}
+
+// SECURE LOGOUT LOGIC
+function confirmLogout() {
+    if (confirm("Are you sure you want to sign out?")) {
+        handleLogout();
+    }
+}
+
+function handleLogout() {
+    sessionStorage.clear();
+    // Redirect to login page and clear hash to prevent unauthorized access
+    window.location.replace(window.location.href.split('#')[0]);
+}
+
+function toggleSidebar() { document.getElementById("sidebar").classList.toggle("show"); }
+
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
+    document.getElementById('section' + id.charAt(0).toUpperCase() + id.slice(1)).classList.remove('hidden');
+    document.getElementById('hTitle').innerText = id.toUpperCase();
+    document.getElementById("sidebar").classList.remove("show");
+    if(id === 'config') populateSubordinates();
+    if(id === 'profile') loadProfileSettings();
+}
+
+function startApp() {
+    const user = JSON.parse(sessionStorage.getItem("mis_sess"));
+    if(!user) return;
+    document.getElementById("loginPage").style.display = "none";
+    document.getElementById("dashboardWrapper").style.display = "flex";
+    document.getElementById("navName").innerText = user.name;
+    document.getElementById("navBadge").innerText = user.role;
+    document.getElementById("navBadge").className = `badge badge-${user.role}`;
+
+    const myRank = RANK[user.role];
+    document.getElementById("menuUsers").style.display = (myRank >= 1) ? "block" : "none";
+    document.getElementById("menuConfig").style.display = (myRank >= 1) ? "block" : "none";
+
+    if(myRank >= 1) {
+        const drop = document.getElementById("regRole");
+        drop.innerHTML = "";
+        for(let k in RANK) if(RANK[k] < myRank) drop.innerHTML += `<option value="${k}">${k.toUpperCase()}</option>`;
+    }
+    renderAll();
+}
+
+// User Management (Add/Edit/Delete)
+function saveUser() {
+    const userId = document.getElementById("editUserId").value;
+    const name = document.getElementById("regName").value;
+    const email = document.getElementById("regEmail").value;
+    const school = document.getElementById("regSchool").value;
+    const role = document.getElementById("regRole").value;
+    if(!name || !email || !school) return alert("Fill all fields, email is required");
+    
+    if(userId) {
+        // Edit existing
+        const user = db.users.find(u => u.user === userId);
+        if(user) {
+            user.name = name;
+            user.email = email;
+            user.school = school;
+            user.role = role;
+        }
+    } else {
+        // Add new
+        const uName = name.toLowerCase().replace(/\s/g,'') + Math.floor(Math.random()*99);
+        db.users.push({user: uName, pass: '123', role: role, name: name, school: school, email: email});
+    }
+    
+    saveDB();
+    renderAll();
+    clearUserForm();
+}
+
+function editUser(username) {
+    const user = db.users.find(u => u.user === username);
+    if(!user) return;
+    document.getElementById("editUserId").value = user.user;
+    document.getElementById("regName").value = user.name;
+    document.getElementById("regEmail").value = user.email;
+    document.getElementById("regSchool").value = user.school;
+    document.getElementById("regRole").value = user.role;
+}
+
+function deleteUser(username) {
+    if(!confirm("Delete this user? This cannot be undone.")) return;
+    db.users = db.users.filter(u => u.user !== username);
+    saveDB();
+    renderAll();
+}
+
+function clearUserForm() {
+    document.getElementById("editUserId").value = "";
+    document.getElementById("regName").value = "";
+    document.getElementById("regEmail").value = "";
+    document.getElementById("regSchool").value = "";
+}
+
+// GPS Attendance Logic
+function processAttendance(type) {
+    const user = JSON.parse(sessionStorage.getItem("mis_sess"));
+    const statusDiv = document.getElementById("geoStatus");
+    const target = db.premises[user.user] || { lat: 0, lon: 0, rad: 100 };
+
+    if (target.lat === 0) return alert("Premises not set by supervisor!");
+
+    statusDiv.innerText = `Attempting ${type}...`;
+
+    navigator.geolocation.getCurrentPosition(
+        (pos) => {
+            const myLat = pos.coords.latitude;
+            const myLon = pos.coords.longitude;
+            const dist = getDistance(myLat, myLon, target.lat, target.lon);
+
+            if (dist <= target.rad) {
+                const now = new Date();
+                const today = now.toLocaleDateString();
+                const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+                let record = db.attendance.find(a => a.user === user.user && a.date === today);
+
+                if (type === 'Check-In') {
+                    if (record) return alert("Already checked in for today!");
+                    db.attendance.push({
+                        id: Date.now(),
+                        user: user.user, name: user.name, date: today,
+                        checkIn: time, checkOut: null,
+                        loc: `${myLat.toFixed(4)},${myLon.toFixed(4)}`,
+                        remarks: ''
+                    });
+                } else {
+                    if (!record) return alert("You must Check-In first!");
+                    if (record.checkOut) return alert("Already checked out for today!");
+                    record.checkOut = time;
+                }
+
+                saveDB();
+                renderAll();
+                statusDiv.innerText = `${type} Successful at ${time}`;
+            } else {
+                statusDiv.innerText = `Outside Radius: ${Math.round(dist)}m away`;
+                alert("You are outside the school boundary.");
+            }
+        },
+        (err) => { alert("GPS Error: " + err.message); },
+        { enableHighAccuracy: true, timeout: 10000 }
+    );
+}
+
+// Math for Distance
+function getDistance(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+// Configuration Logic
+function populateSubordinates() {
+    const user = JSON.parse(sessionStorage.getItem("mis_sess"));
+    const drop = document.getElementById("targetUser");
+    drop.innerHTML = '<option value="">-- Select Subordinate --</option>';
+    db.users.forEach(u => {
+        if(RANK[u.role] < RANK[user.role]) drop.innerHTML += `<option value="${u.user}">${u.name} (${u.role})</option>`;
+    });
+}
+
+function loadPremises() {
+    const key = document.getElementById("targetUser").value;
+    const p = db.premises[key] || {lat:'', lon:'', rad:100};
+    document.getElementById("latInput").value = p.lat;
+    document.getElementById("lonInput").value = p.lon;
+    document.getElementById("radInput").value = p.rad;
+}
+
+function savePremises() {
+    const key = document.getElementById("targetUser").value;
+    if(!key) return alert("Select a user");
+    db.premises[key] = {
+        lat: parseFloat(document.getElementById("latInput").value),
+        lon: parseFloat(document.getElementById("lonInput").value),
+        rad: parseInt(document.getElementById("radInput").value)
+    };
+    saveDB();
+    alert("Coordinates Saved Successfully!");
+}
+
+// Leave Logic
+function submitLeave() {
+    const user = JSON.parse(sessionStorage.getItem("mis_sess"));
+    const type = document.getElementById("leaveType").value;
+    const date = document.getElementById("leaveDate").value;
+    const reason = document.getElementById("leaveReason").value;
+    
+    if(!date || !reason) return alert("Fill all fields");
+
+    db.leaves.push({
+        id: Date.now(),
+        user: user.user,
+        name: user.name,
+        type: type,
+        date: date,
+        reason: reason,
+        status: 'Pending'
+    });
+    saveDB();
+    renderAll();
+    alert("Leave Application Submitted!");
+}
+
+function manageLeave(id, status) {
+    const leave = db.leaves.find(l => l.id === id);
+    if(leave) {
+        leave.status = status;
+        saveDB();
+        renderAll();
+    }
+}
+
+// Profile Settings
+function loadProfileSettings() {
+    const user = JSON.parse(sessionStorage.getItem("mis_sess"));
+    document.getElementById("newUsername").value = user.user;
+    document.getElementById("newPassword").value = user.pass;
+    document.getElementById("newEmail").value = user.email;
+}
+
+function updateProfile() {
+    const user = JSON.parse(sessionStorage.getItem("mis_sess"));
+    const newU = document.getElementById("newUsername").value.trim().toLowerCase();
+    const newP = document.getElementById("newPassword").value.trim();
+    const newE = document.getElementById("newEmail").value.trim();
+
+    if (!newU || !newP || !newE) return alert("Fields cannot be empty");
+    
+    if (db.users.some(u => u.user === newU && u.user !== user.user)) {
+        return alert("Username already taken");
+    }
+
+    const userIndex = db.users.findIndex(u => u.user === user.user);
+    if (userIndex !== -1) {
+        db.users[userIndex].user = newU;
+        db.users[userIndex].pass = newP;
+        db.users[userIndex].email = newE;
+        saveDB();
+        
+        sessionStorage.setItem("mis_sess", JSON.stringify(db.users[userIndex]));
+        startApp();
+        alert("Profile updated successfully");
+    }
+}
+
+// REMARKS LOGIC
+function addRemark(attendanceId) {
+    const record = db.attendance.find(a => a.id === attendanceId);
+    if(!record) return;
+    const remark = prompt("Enter remark for " + record.name, record.remarks || "");
+    if(remark !== null) {
+        record.remarks = remark;
+        saveDB();
+        renderAll();
+    }
+}
+
+// Graph Logic
+function renderGraph() {
+    const graphContainer = document.getElementById('attendanceGraph');
+    graphContainer.innerHTML = '';
+    const user = JSON.parse(sessionStorage.getItem("mis_sess"));
+    
+    const last7Days = [];
+    for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        last7Days.push(d.toLocaleDateString());
+    }
+
+    // Only show personal attendance in graph
+    last7Days.forEach(date => {
+        const attended = db.attendance.some(a => a.date === date && a.user === user.user);
+        const percentage = attended ? 100 : 0;
+        
+        const bar = document.createElement('div');
+        bar.className = 'graph-bar';
+        bar.style.height = percentage + '%';
+        bar.title = `${date}: ${attended ? 'Present' : 'Absent'}`;
+        
+        const label = document.createElement('span');
+        label.className = 'graph-label';
+        label.innerText = date.split('/')[0]; // Just day
+        bar.appendChild(label);
+        
+        graphContainer.appendChild(bar);
+    });
+}
+
+// Rendering
+function renderAll() {
+    const user = JSON.parse(sessionStorage.getItem("mis_sess"));
+    const myRank = RANK[user.role];
+    const table = document.querySelector("#staffTable tbody");
+    table.innerHTML = "";
+    
+    // Only show direct reports in staff table
+    db.users.forEach(u => {
+        if(RANK[u.role] < myRank) {
+            table.innerHTML += `
+                <tr>
+                    <td>${u.name}</td>
+                    <td>${u.role}</td>
+                    <td>${u.school}</td>
+                    <td><strong style="color:#005bb5">${u.user}</strong> / <span style="color:#d63031">${u.pass}</span></td>
+                    <td>
+                        <button class="action-btn btn-success" onclick="editUser('${u.user}')">Edit</button>
+                        <button class="action-btn btn-danger" onclick="deleteUser('${u.user}')">Delete</button>
+                    </td>
+                </tr>`;
+        }
+    });
+
+    // Attendance Logs (Personal Only)
+    const logs = document.getElementById("attendanceLogs");
+    logs.innerHTML = "<h3>My Attendance History</h3>";
+    const myLogs = db.attendance.filter(log => log.user === user.user);
+    
+    myLogs.reverse().forEach(log => {
+        logs.innerHTML += `
+            <div class="card" style="border-left: 5px solid #002c54;">
+                <b>📅 ${log.date}</b><br>
+                <span style="color: #27ae60;">In: ${log.checkIn}</span> | 
+                <span style="color: #d63031;">Out: ${log.checkOut || '--:--'}</span><br>
+                ${log.remarks ? `<small style="color:#f1c40f">Remark: ${log.remarks}</small><br>` : ''}
+                <small>📍 ${log.loc}</small>
+            </div>`;
+    });
+
+    // Subordinate Attendance Review (Immediate Supervisors Only)
+    const adminCard = document.getElementById("adminAttendanceCard");
+    const adminTableBody = document.querySelector("#adminAttendanceTable tbody");
+    adminTableBody.innerHTML = "";
+
+    if(myRank >= 1) {
+        adminCard.style.display = "block";
+        
+        // Filter logs to show only immediate subordinates
+        db.attendance.forEach(log => {
+            const logUser = db.users.find(u => u.user === log.user);
+            if(logUser && RANK[logUser.role] < myRank) {
+                adminTableBody.innerHTML += `
+                    <tr>
+                        <td>${log.name}</td>
+                        <td>${log.date}</td>
+                        <td>${log.checkIn}</td>
+                        <td>${log.checkOut || '--:--'}</td>
+                        <td>${log.remarks || ''}</td>
+                        <td><button class="remark-btn" onclick="addRemark(${log.id})">Add Remark</button></td>
+                    </tr>
+                `;
+            }
+        });
+    } else {
+        adminCard.style.display = "none";
+    }
+
+    // Leave Logs (Personal + Subordinates)
+    const leaveLogs = document.getElementById("leaveLogs");
+    leaveLogs.innerHTML = "<h3>Leave Applications</h3>";
+    
+    let pendingLeaves = 0;
+    
+    db.leaves.forEach(l => {
+        const applicantData = db.users.find(u => u.user === l.user);
+        const isSuperior = myRank > RANK[applicantData?.role];
+        
+        if(l.user === user.user || (applicantData && isSuperior)) {
+            if(isSuperior && l.status === 'Pending') pendingLeaves++;
+
+            leaveLogs.innerHTML += `
+                <div class="card">
+                    <b>${l.name}</b> - ${l.type} (${l.date})<br>
+                    <small>Reason: ${l.reason}</small><br>
+                    <span class="badge ${l.status === 'Approved' ? 'btn-success' : l.status === 'Pending' ? 'badge-master' : 'btn-danger'}">${l.status}</span>
+                    ${isSuperior && l.status === 'Pending' ? 
+                        `<br><button class="btn-success" style="padding:5px; margin-top:5px; border:none; border-radius:4px" onclick="manageLeave(${l.id}, 'Approved')">Approve</button>
+                         <button class="btn-danger" style="padding:5px; margin-top:5px; border:none; border-radius:4px" onclick="manageLeave(${l.id}, 'Rejected')">Reject</button>` : ''}
+                </div>`;
+    
+        }
+    });
+    
+    // Dashboard Counters
+    document.getElementById("c1").innerText = db.users.length;
+    renderGraph();
+    
+    const pendingCard = document.getElementById("pendingLeaveCard");
+    if(myRank > 0) {
+        pendingCard.style.display = "block";
+        document.getElementById("c2").innerText = pendingLeaves;
+    } else {
+        pendingCard.style.display = "none";
+    }
+}
+
+// ENSURE NO ACCESS WITHOUT SESSION ON LOAD
+window.onload = () => { 
+    if(sessionStorage.getItem("mis_sess")) {
+        startApp(); 
+    } else {
+        document.getElementById("loginPage").style.display = "flex";
+        document.getElementById("dashboardWrapper").style.display = "none";
+    }
+};
+</script>
+</body>
+</html>

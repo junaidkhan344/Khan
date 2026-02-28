@@ -1,0 +1,25 @@
+function getCountdown(targetTime){
+    let now = new Date();
+    let [h,m] = targetTime.split(":");
+    let t = new Date();
+    t.setHours(parseInt(h));
+    t.setMinutes(parseInt(m));
+    t.setSeconds(0);
+
+    let diff = t - now;
+    if(diff < 0) diff += 24*60*60*1000; // next day
+    let hrs = Math.floor(diff / (1000*60*60));
+    let mins = Math.floor((diff % (1000*60*60)) / (1000*60));
+    let secs = Math.floor((diff % (1000*60)) / 1000);
+
+    return `${hrs} : ${mins.toString().padStart(2,'0')} : ${secs.toString().padStart(2,'0')}`;
+}
+
+function updateCountdowns(){
+    const diffSehri = getCountdown(document.getElementById("sehri").innerText);
+    const diffIftar = getCountdown(document.getElementById("iftar").innerText);
+    document.getElementById("sehriCountdown").innerText = diffSehri;
+    document.getElementById("iftarCountdown").innerText = diffIftar;
+}
+
+setInterval(updateCountdowns, 1000);
